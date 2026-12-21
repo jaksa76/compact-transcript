@@ -1,5 +1,6 @@
 {
   "name": "jaksa-plugins",
+  "description": "Claude Code plugins by Jaksa Vuckovic",
   "owner": { "name": "Jaksa Vuckovic" },
   "plugins": [
     {

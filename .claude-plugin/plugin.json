@@ -6,6 +6,7 @@
   "homepage": "https://github.com/jaksa76/compact-transcript",
   "repository": "https://github.com/jaksa76/compact-transcript",
   "license": "MIT",
+  "icon": "./.claude-plugin/icon.png",
   "keywords": ["transcript", "mod", "terminal", "tool-calls"],
   "types": "./types/index.d.ts"
 }
