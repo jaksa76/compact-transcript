@@ -1,0 +1,11 @@
+{
+  "name": "jaksa-plugins",
+  "owner": { "name": "Jaksa Vuckovic" },
+  "plugins": [
+    {
+      "name": "compact-transcript",
+      "source": "./",
+      "description": "Draws each tool call as one timestamped line; ctrl+o shows the full transcript."
+    }
+  ]
+}

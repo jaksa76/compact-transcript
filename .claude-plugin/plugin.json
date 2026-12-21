@@ -3,5 +3,9 @@
   "version": "0.1.0",
   "description": "Draws each tool call as one timestamped line ([15:52:10] looking for installed plugins...); ctrl+o shows the full transcript.",
   "author": { "name": "Jaksa Vuckovic" },
+  "homepage": "https://github.com/jaksa76/compact-transcript",
+  "repository": "https://github.com/jaksa76/compact-transcript",
+  "license": "MIT",
+  "keywords": ["transcript", "mod", "terminal", "tool-calls"],
   "types": "./types/index.d.ts"
 }

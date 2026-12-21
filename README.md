@@ -16,15 +16,28 @@ A Claude Code mod that turns the transcript into a readable log. Each tool call 
   what the step is for.
 - Only the terminal changes; the desktop app, VS Code and mobile draw as usual.
 
-## Use it
+## Install
+
+```
+/plugin marketplace add jaksa76/compact-transcript
+/plugin install compact-transcript@jaksa-plugins
+```
+
+Or in one step on Claude Code 2.1.275 or later:
+
+```
+/plugin install compact-transcript --marketplace jaksa76/compact-transcript
+```
+
+## Run from a local checkout
 
 Load it in every session from `~/.claude/settings.json`:
 
 ```json
-{ "env": { "CLAUDE_CODE_PLUGIN_DIRS": "C:\\Users\\JaksaVuckovic\\programming\\compact-transcript" } }
+{ "env": { "CLAUDE_CODE_PLUGIN_DIRS": "/path/to/compact-transcript" } }
 ```
 
-or for one session: `claude --plugin-dir C:\Users\JaksaVuckovic\programming\compact-transcript`.
+or for one session: `claude --plugin-dir /path/to/compact-transcript`.
 An interactive session watches the folder, so a saved edit reloads the mod.
 
 ## Develop
