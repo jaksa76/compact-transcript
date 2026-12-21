@@ -1,0 +1,7 @@
+{
+  "name": "compact-transcript",
+  "version": "0.1.0",
+  "description": "Draws each tool call as one timestamped line ([15:52:10] looking for installed plugins...); ctrl+o shows the full transcript.",
+  "author": { "name": "Jaksa Vuckovic" },
+  "types": "./types/index.d.ts"
+}
