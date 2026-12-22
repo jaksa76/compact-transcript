@@ -79,3 +79,55 @@ export const clockTime = (ms: number | undefined): string => {
   const two = (n: number) => String(n).padStart(2, '0')
   return `${two(at.getHours())}:${two(at.getMinutes())}:${two(at.getSeconds())}`
 }
+
+/** `4s`, `1m05s`; empty under a second. */
+export const duration = (ms: number): string => {
+  const total = Math.floor(ms / 1000)
+  if (total < 1) {
+    return ''
+  }
+  return total < 60 ? `${total}s` : `${Math.floor(total / 60)}m${String(total % 60).padStart(2, '0')}s`
+}
+
+const lines = (value: string): string[] => (value === '' ? [] : value.split('\n'))
+
+/** Lines added and removed by replacing `before` with `after`, the shared head and tail not counted. */
+export const changedLines = (before: string, after: string): { added: number; removed: number } => {
+  const a = lines(before)
+  const b = lines(after)
+  let head = 0
+  while (head < a.length && head < b.length && a[head] === b[head]) {
+    head++
+  }
+  let tail = 0
+  while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) {
+    tail++
+  }
+  return { added: b.length - head - tail, removed: a.length - head - tail }
+}
+
+/** `(+32/-143)` for an Edit, MultiEdit or Write; empty for any other call. */
+export const editStats = (tool: string, raw: unknown): string => {
+  const input: Input = raw !== null && typeof raw === 'object' ? (raw as Input) : {}
+  const str = (value: unknown): string => (typeof value === 'string' ? value : '')
+  let added = 0
+  let removed = 0
+  if (tool === 'Edit') {
+    ;({ added, removed } = changedLines(str(input.old_string), str(input.new_string)))
+  } else if (tool === 'MultiEdit' && Array.isArray(input.edits)) {
+    for (const edit of input.edits as Input[]) {
+      const change = changedLines(str(edit?.old_string), str(edit?.new_string))
+      added += change.added
+      removed += change.removed
+    }
+  } else if (tool === 'Write') {
+    added = lines(str(input.content)).length
+  } else {
+    return ''
+  }
+  return `(+${added}/-${removed})`
+}
+
+/** Whether a call's error text says the person refused it at the permission dialog. */
+export const isDenied = (output: unknown): boolean =>
+  typeof output === 'string' && /doesn't want to proceed|tool use was rejected|permission to use .* has been denied/i.test(output)

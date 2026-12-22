@@ -1,7 +1,7 @@
 import type { On } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 
-import { clockTime, describeCall } from '../hooks/labels'
+import { clockTime, describeCall, duration, editStats, isDenied } from '../hooks/labels'
 
 const BASH = {
   plugin: 'compact-transcript',
@@ -112,4 +112,36 @@ test('the system prompt asks for plain descriptions', async ($, on) => {
   })
 
   expect(sections.map(s => s.id)).toEqual(['intro', 'compact-transcript:descriptions'])
+})
+
+test('durations, edit counts and refusals', () => {
+  expect(duration(400)).toBe('')
+  expect(duration(12_300)).toBe('12s')
+  expect(duration(65_000)).toBe('1m05s')
+  expect(editStats('Edit', { old_string: 'a\nb\nc', new_string: 'a\nB\nB2\nc' })).toBe('(+2/-1)')
+  expect(editStats('Write', { content: 'x\ny\nz' })).toBe('(+3/-0)')
+  expect(editStats('Bash', {})).toBe('')
+  expect(isDenied("The user doesn't want to proceed with this tool use. The tool use was rejected")).toBe(true)
+  expect(isDenied('exit 1')).toBe(false)
+})
+
+test('an edit shows its counts and a refused call a mark', async ($, on) => {
+  engineRow(on)
+  const edit = await $.ui.mount({
+    ...BASH,
+    props: { ...BASH.props, tool: 'Edit', input: { file_path: '/a/b/c.ts', old_string: 'a', new_string: 'a\nb' } },
+    surface: 'terminal',
+  })
+  expect((await edit.find({ type: 'Text', text: /editing/ }))?.text).toBe('● [--:--:--] editing b/c.ts (+1/-0)')
+  await edit.unmount()
+
+  const denied = await $.ui.mount({
+    ...BASH,
+    props: { ...BASH.props, isErrored: true, output: "The user doesn't want to proceed with this tool use." },
+    surface: 'terminal',
+  })
+  expect((await denied.find({ type: 'Text', text: /installed plugins/ }))?.text).toBe(
+    '🚫 [--:--:--] looking for installed plugins denied',
+  )
+  await denied.unmount()
 })

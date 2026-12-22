@@ -1,11 +1,16 @@
-import { atom, memberOf, read } from 'claude-code'
+import { atom, memberOf, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
-import { clockTime, describeCall } from './labels'
+import { clockTime, describeCall, duration, editStats, isDenied } from './labels'
 
 // When each call started, by tool_use_id. Kept with the conversation, so a
 // resumed session still shows its times.
 const startedAt = atom({ plugin: 'compact-transcript', key: 'startedAt' } as const, 0)
+
+// When each call ended, and a counter that moves every second while the
+// session runs, which a running call's row reads to blink and count up.
+const endedAt = atom({ plugin: 'compact-transcript', key: 'endedAt' } as const, 0)
+const tick = atom({ plugin: 'compact-transcript', key: 'tick' } as const, 0)
 
 const DESCRIPTIONS = {
   id: 'compact-transcript:descriptions',
@@ -23,6 +28,8 @@ const DESCRIPTIONS = {
 } as const
 
 type Call = {
+  tool_use_id?: string
+  output?: unknown
   tool: string
   input: unknown
   isRunning: boolean
@@ -30,26 +37,44 @@ type Call = {
   isInterrupted: boolean
 }
 
-const outcome = (call: Call): { mark: string; color?: 'error' | 'warning' } => {
-  if (call.isInterrupted) {
-    return { mark: ' (interrupted)', color: 'warning' }
-  }
-  if (call.isErrored) {
-    return { mark: ' ✗', color: 'error' }
-  }
-  return { mark: call.isRunning ? '...' : '' }
-}
+// One call, one line: `● [time] what it does (+3/-1) 12s`. The bullet is dim
+// and blinking while the call runs, green when it finished, red when it
+// failed, yellow when interrupted; a call the person refused gets 🚫.
+const row = async ($: any, Text: any, call: Call) => {
+  const ref = { requestId: call.tool_use_id ?? '' }
+  const started = call.tool_use_id ? await read($, memberOf(startedAt, ref)) : undefined
+  const ended = call.tool_use_id ? await read($, memberOf(endedAt, ref)) : 0
+  // Only a running row reads the tick, so only it redraws each second.
+  const beat = call.isRunning ? await read($, tick) : 0
+  const now = call.isRunning ? await $.clock.now() : 0
 
-// The bullet in front of a call, as in the default log: dim while it runs,
-// green when it finished, red when it failed, yellow when it was interrupted.
-const bulletColor = (call: Call): 'error' | 'warning' | 'success' | undefined => {
-  if (call.isInterrupted) {
-    return 'warning'
-  }
-  if (call.isErrored) {
-    return 'error'
-  }
-  return call.isRunning ? undefined : 'success'
+  const denied = call.isErrored && isDenied(call.output)
+  const color = call.isInterrupted ? 'warning' : call.isErrored ? 'error' : call.isRunning ? undefined : 'success'
+  const took = call.isRunning
+    ? started
+      ? duration(now - started)
+      : ''
+    : started && ended > started
+      ? duration(ended - started)
+      : ''
+  const stats = editStats(call.tool, call.input)
+  const mark = call.isInterrupted ? ' (interrupted)' : denied ? ' denied' : call.isErrored ? ' ✗' : ''
+
+  return (
+    <Text>
+      {denied ? (
+        '🚫'
+      ) : (
+        <Text color={color} dimColor={call.isRunning && beat % 2 === 0}>
+          ●
+        </Text>
+      )}{' '}
+      <Text dimColor>[{clockTime(started)}]</Text> {describeCall(call.tool, call.input)}
+      {stats ? ` ${stats}` : ''}
+      {took ? <Text dimColor>{` ${took}`}</Text> : ''}
+      {color === 'error' || color === 'warning' ? <Text color={color}>{mark}</Text> : mark}
+    </Text>
+  )
 }
 
 export const register: Register = on => {
@@ -62,8 +87,21 @@ export const register: Register = on => {
       })
       .catch(() => undefined)
 
-    return next(e)
+    const result = await next(e)
+
+    const done = await $.clock.now()
+    await $.state
+      .set({ plugin: 'compact-transcript', key: 'endedAt', id: e.tool_use_id }, done, { lasts: 'transcript' })
+      .catch(() => undefined)
+
+    return result
   }).catch(($, e, next) => next(e))
+
+  // A beat each second for the rows of running calls.
+  on('session.start', async ($, e, next) => {
+    $.clock.every(1000, () => void update($, tick, n => n + 1))
+    return next(e)
+  })
 
   // Ask the model for descriptions that read well as that log.
   on('prompt.compose', async ($, e, next) => {
@@ -79,18 +117,8 @@ export const register: Register = on => {
     }
 
     const { Text } = $.ui.resolve(e)
-    const time = clockTime(await read($, memberOf(startedAt, e)))
-    const { mark, color } = outcome(e.props)
 
-    return (
-      <Text>
-        <Text color={bulletColor(e.props)} dimColor={e.props.isRunning}>
-          ●
-        </Text>{' '}
-        <Text dimColor>[{time}]</Text> {describeCall(e.props.tool, e.props.input)}
-        {color ? <Text color={color}>{mark}</Text> : mark}
-      </Text>
-    )
+    return row($, Text, e.props)
   })
 
   // The result under a call: hidden in the compact view; ctrl+o shows it.
@@ -111,30 +139,8 @@ export const register: Register = on => {
     }
 
     const { Box, Text } = $.ui.resolve(e)
-    const rows = await Promise.all(
-      e.props.calls.map(async call => ({
-        call,
-        time: clockTime(
-          call.tool_use_id ? await read($, memberOf(startedAt, { requestId: call.tool_use_id })) : undefined,
-        ),
-      })),
-    )
+    const rows = await Promise.all(e.props.calls.map(call => row($, Text, call)))
 
-    return (
-      <Box flexDirection="column">
-        {rows.map(({ call, time }) => {
-          const { mark, color } = outcome(call)
-          return (
-            <Text>
-              <Text color={bulletColor(call)} dimColor={call.isRunning}>
-                ●
-              </Text>{' '}
-              <Text dimColor>[{time}]</Text> {describeCall(call.tool, call.input)}
-              {color ? <Text color={color}>{mark}</Text> : mark}
-            </Text>
-          )
-        })}
-      </Box>
-    )
+    return <Box flexDirection="column">{rows}</Box>
   })
 }
