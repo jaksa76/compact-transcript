@@ -54,7 +54,7 @@ test('a call draws as one timestamped line in the terminal', async ($, on) => {
 
   expect(await ui.find({ type: 'Text', text: /engine row/ })).toBeUndefined()
   expect((await ui.find({ type: 'Text', text: /looking for installed plugins/ }))?.text).toBe(
-    '[15:52:10] looking for installed plugins',
+    '● [15:52:10] looking for installed plugins',
   )
   await ui.unmount()
 })
@@ -64,7 +64,7 @@ test('a failed call ends in a cross', async ($, on) => {
   const ui = await $.ui.mount({ ...BASH, props: { ...BASH.props, isErrored: true }, surface: 'terminal' })
 
   expect((await ui.find({ type: 'Text', text: /installed plugins/ }))?.text).toBe(
-    '[--:--:--] looking for installed plugins ✗',
+    '● [--:--:--] looking for installed plugins ✗',
   )
   await ui.unmount()
 })

@@ -40,6 +40,18 @@ const outcome = (call: Call): { mark: string; color?: 'error' | 'warning' } => {
   return { mark: call.isRunning ? '...' : '' }
 }
 
+// The bullet in front of a call, as in the default log: dim while it runs,
+// green when it finished, red when it failed, yellow when it was interrupted.
+const bulletColor = (call: Call): 'error' | 'warning' | 'success' | undefined => {
+  if (call.isInterrupted) {
+    return 'warning'
+  }
+  if (call.isErrored) {
+    return 'error'
+  }
+  return call.isRunning ? undefined : 'success'
+}
+
 export const register: Register = on => {
   // Note the time each call starts.
   on('tool.call', async ($, e, next) => {
@@ -72,6 +84,9 @@ export const register: Register = on => {
 
     return (
       <Text>
+        <Text color={bulletColor(e.props)} dimColor={e.props.isRunning}>
+          ●
+        </Text>{' '}
         <Text dimColor>[{time}]</Text> {describeCall(e.props.tool, e.props.input)}
         {color ? <Text color={color}>{mark}</Text> : mark}
       </Text>
@@ -111,6 +126,9 @@ export const register: Register = on => {
           const { mark, color } = outcome(call)
           return (
             <Text>
+              <Text color={bulletColor(call)} dimColor={call.isRunning}>
+                ●
+              </Text>{' '}
               <Text dimColor>[{time}]</Text> {describeCall(call.tool, call.input)}
               {color ? <Text color={color}>{mark}</Text> : mark}
             </Text>
